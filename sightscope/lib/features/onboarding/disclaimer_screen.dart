@@ -5,6 +5,7 @@ import '../../core/calibration/calibration_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/gradient_hero_header.dart';
 
 class _Point {
@@ -36,13 +37,27 @@ const List<_Point> _kPoints = [
 
 /// First-launch disclaimer gate (Task.md §15 / spec.md Gate 1: "Disclaimer
 /// gate on first launch"). The app is not usable until this is accepted.
-class DisclaimerScreen extends ConsumerWidget {
+class DisclaimerScreen extends ConsumerStatefulWidget {
   const DisclaimerScreen({super.key, required this.onAccepted});
 
   final VoidCallback onAccepted;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DisclaimerScreen> createState() => _DisclaimerScreenState();
+}
+
+class _DisclaimerScreenState extends ConsumerState<DisclaimerScreen> {
+  bool _accepting = false;
+
+  Future<void> _accept() async {
+    if (_accepting) return;
+    setState(() => _accepting = true);
+    await ref.read(securePrefsProvider).setDisclaimerAccepted(true);
+    widget.onAccepted();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -84,16 +99,12 @@ class DisclaimerScreen extends ConsumerWidget {
                     ),
                   ),
                   AppSpacing.gapLg,
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: const Key('disclaimer_accept_button'),
-                      onPressed: () async {
-                        await ref.read(securePrefsProvider).setDisclaimerAccepted(true);
-                        onAccepted();
-                      },
-                      child: const Text('I understand, continue'),
-                    ),
+                  AppButton(
+                    key: const Key('disclaimer_accept_button'),
+                    label: 'I understand, continue',
+                    onPressed: _accept,
+                    loading: _accepting,
+                    fullWidth: true,
                   ),
                   AppSpacing.gapMd,
                 ],

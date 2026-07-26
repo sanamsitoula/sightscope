@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/buttons/app_button.dart';
 import '../../../shared/widgets/gradient_hero_header.dart';
 import '../data/app_usage_datasource.dart';
 import '../data/eye_wellness_providers.dart';
@@ -78,20 +79,17 @@ class _EyeWellnessDashboardState extends ConsumerState<EyeWellnessDashboard> {
                     },
                   ),
                   AppSpacing.gapLg,
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => context.push('/eye-wellness/reset'),
-                      child: const Text('Start one-minute reset'),
-                    ),
+                  AppButton(
+                    label: 'Start one-minute reset',
+                    onPressed: () => context.push('/eye-wellness/reset'),
+                    fullWidth: true,
                   ),
                   AppSpacing.gapSm,
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => context.push('/eye-wellness/settings'),
-                      child: const Text('Eye wellness settings'),
-                    ),
+                  AppButton(
+                    label: 'Eye wellness settings',
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => context.push('/eye-wellness/settings'),
+                    fullWidth: true,
                   ),
                   if (Platform.isAndroid) ...[
                     AppSpacing.gapLg,
@@ -209,12 +207,13 @@ class _UsageInsightsCard extends ConsumerWidget {
                 AppSpacing.gapSm,
                 const Text('Usage access isn\'t granted yet.', style: AppTypography.body),
                 AppSpacing.gapSm,
-                OutlinedButton(
+                AppButton(
+                  label: 'Grant usage access',
+                  variant: AppButtonVariant.secondary,
                   onPressed: () async {
                     await ref.read(appUsageDataSourceProvider).openPermissionSettings();
                     ref.invalidate(usageAccessGrantedProvider);
                   },
-                  child: const Text('Grant usage access'),
                 ),
               ],
             ),

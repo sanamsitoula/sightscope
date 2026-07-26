@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/buttons/app_button.dart';
 import '../domain/eye_exercise_engine.dart';
 
 /// The guided "One-Minute Reset" eye-relaxation exercise (EyeGuard spec
@@ -148,10 +149,7 @@ class _OneMinuteResetScreenState extends State<OneMinuteResetScreen> {
             style: AppTypography.sectionTitle.copyWith(color: Colors.white),
           ),
           AppSpacing.gapXl,
-          SizedBox(
-            width: 200,
-            child: FilledButton(onPressed: () => context.pop(), child: const Text('Done')),
-          ),
+          AppButton(label: 'Done', onPressed: () => context.pop()),
         ],
       ),
     );

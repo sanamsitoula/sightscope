@@ -12,6 +12,7 @@ import '../../shared/test_engine/engine/test_device_context.dart';
 import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import 'visual_memory_test_definition.dart';
 
@@ -27,6 +28,7 @@ class VisualMemoryScreen extends ConsumerStatefulWidget {
 class _VisualMemoryScreenState extends ConsumerState<VisualMemoryScreen> {
   TestSessionController? _controller;
   _MemoryStage _stage = _MemoryStage.study;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -103,7 +105,7 @@ class _VisualMemoryScreenState extends ConsumerState<VisualMemoryScreen> {
         const TestPurposeCard(testId: 'visual_memory'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -152,8 +154,8 @@ class _VisualMemoryScreenState extends ConsumerState<VisualMemoryScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  FilledButton(onPressed: () => _respond('same'), child: const Text('Same')),
-                  FilledButton(onPressed: () => _respond('changed'), child: const Text('Changed')),
+                  AppButton(label: 'Same', onPressed: () => _respond('same')),
+                  AppButton(label: 'Changed', onPressed: () => _respond('changed')),
                 ],
               )
             else
@@ -183,13 +185,14 @@ class _VisualMemoryScreenState extends ConsumerState<VisualMemoryScreen> {
                 'test, and the small number of trials means the estimate is approximate.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -197,13 +200,16 @@ class _VisualMemoryScreenState extends ConsumerState<VisualMemoryScreen> {
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:

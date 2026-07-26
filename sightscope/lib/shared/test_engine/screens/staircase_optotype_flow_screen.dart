@@ -17,6 +17,7 @@ import '../engine/test_session_controller.dart';
 import '../../widgets/gradient_hero_header.dart';
 import '../../widgets/how_to_carousel.dart';
 import '../../widgets/test_purpose_card.dart';
+import '../../widgets/buttons/app_button.dart';
 import '../widgets/accessibility_notice.dart';
 import '../widgets/optotype_painter.dart';
 import '../widgets/orientation_response_pad.dart';
@@ -222,10 +223,7 @@ class _IntroView extends StatelessWidget {
                     style: AppTypography.secondary,
                   ),
                 AppSpacing.gapLg,
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(onPressed: onStart, child: const Text('Start test')),
-                ),
+                AppButton(label: 'Start test', onPressed: onStart, fullWidth: true),
               ],
             ),
           ),
@@ -251,10 +249,7 @@ class _InstructionsView extends StatelessWidget {
           style: AppTypography.body,
         ),
         AppSpacing.gapLg,
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(onPressed: onContinue, child: const Text('Continue')),
-        ),
+        AppButton(label: 'Continue', onPressed: onContinue, fullWidth: true),
       ],
     );
   }
@@ -276,10 +271,7 @@ class _CalibrationCheckView extends StatelessWidget {
           style: AppTypography.body,
         ),
         AppSpacing.gapLg,
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(onPressed: onContinue, child: const Text("I'm ready")),
-        ),
+        AppButton(label: "I'm ready", onPressed: onContinue, fullWidth: true),
       ],
     );
   }
@@ -398,27 +390,41 @@ class _ResultView extends StatelessWidget {
             style: AppTypography.secondary,
           ),
           AppSpacing.gapXl,
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(onPressed: onContinue, child: const Text('Continue')),
-          ),
+          AppButton(label: 'Continue', onPressed: onContinue, fullWidth: true),
         ],
       ),
     );
   }
 }
 
-class _FinishView extends StatelessWidget {
+class _FinishView extends StatefulWidget {
   const _FinishView({required this.onFinish});
 
   final Future<void> Function() onFinish;
 
   @override
+  State<_FinishView> createState() => _FinishViewState();
+}
+
+class _FinishViewState extends State<_FinishView> {
+  bool _saving = false;
+
+  Future<void> _handleFinish() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    await widget.onFinish();
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SizedBox(
-        width: double.infinity,
-        child: FilledButton(onPressed: onFinish, child: const Text('Save and finish')),
+    return Padding(
+      padding: AppSpacing.padScreen,
+      child: AppButton(
+        label: 'Save and finish',
+        onPressed: _handleFinish,
+        loading: _saving,
+        fullWidth: true,
       ),
     );
   }

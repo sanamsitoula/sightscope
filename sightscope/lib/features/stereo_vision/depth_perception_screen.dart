@@ -12,6 +12,7 @@ import '../../shared/test_engine/engine/test_device_context.dart';
 import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import 'depth_perception_test_definition.dart';
 
@@ -24,6 +25,7 @@ class DepthPerceptionScreen extends ConsumerStatefulWidget {
 
 class _DepthPerceptionScreenState extends ConsumerState<DepthPerceptionScreen> {
   TestSessionController? _controller;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -82,7 +84,7 @@ class _DepthPerceptionScreenState extends ConsumerState<DepthPerceptionScreen> {
         const TestPurposeCard(testId: 'depth_perception'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -138,13 +140,14 @@ class _DepthPerceptionScreenState extends ConsumerState<DepthPerceptionScreen> {
                 'an educational self-assessment, not a diagnosis.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -152,13 +155,16 @@ class _DepthPerceptionScreenState extends ConsumerState<DepthPerceptionScreen> {
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:

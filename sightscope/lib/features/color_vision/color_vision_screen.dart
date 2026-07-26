@@ -12,6 +12,7 @@ import '../../shared/test_engine/engine/test_device_context.dart';
 import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import 'color_plate_painter.dart';
 import 'color_vision_test_definition.dart';
@@ -25,6 +26,7 @@ class ColorVisionScreen extends ConsumerStatefulWidget {
 
 class _ColorVisionScreenState extends ConsumerState<ColorVisionScreen> {
   TestSessionController? _controller;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -83,7 +85,7 @@ class _ColorVisionScreenState extends ConsumerState<ColorVisionScreen> {
         const TestPurposeCard(testId: 'color_vision'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -120,9 +122,11 @@ class _ColorVisionScreenState extends ConsumerState<ColorVisionScreen> {
               spacing: 8,
               children: [
                 for (final s in ['circle', 'triangle', 'square', 'none'])
-                  FilledButton.tonal(
+                  AppButton(
+                    label: s == 'none' ? 'None visible' : s,
+                    variant: AppButtonVariant.secondary,
+                    size: AppButtonSize.compact,
                     onPressed: () => _respond(s),
-                    child: Text(s == 'none' ? 'None visible' : s),
                   ),
               ],
             ),
@@ -149,13 +153,14 @@ class _ColorVisionScreenState extends ConsumerState<ColorVisionScreen> {
                 'varies by device. This is an educational self-assessment, not a medical diagnosis.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -163,13 +168,16 @@ class _ColorVisionScreenState extends ConsumerState<ColorVisionScreen> {
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:

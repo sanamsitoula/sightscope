@@ -11,6 +11,7 @@ import '../../core/calibration/viewing_distance.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/gradient_hero_header.dart';
 
 /// Credit-card screen calibration (Task.md §12.3): the user resizes an
@@ -35,6 +36,48 @@ class CalibrationScreen extends ConsumerStatefulWidget {
 
 class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
   double _widthLogicalPx = 260;
+  bool _savingCard = false;
+  bool _savingDefault = false;
+
+  bool get _saving => _savingCard || _savingDefault;
+
+  Future<void> _confirmCardCalibration(double dpr) async {
+    if (_saving) return;
+    setState(() => _savingCard = true);
+    final double measuredEdgePx = _widthLogicalPx * dpr;
+    final double ppi = CalibrationMath.ppiFromPhysicalEdge(
+      measuredEdgePx: measuredEdgePx,
+      physicalEdgeMm: CalibrationMath.creditCardLongEdgeMm,
+    );
+    final result = CalibrationResult(
+      ppi: ppi,
+      method: CalibrationMethod.creditCard,
+      calibratedAt: DateTime.now(),
+      viewingDistanceMm: ViewingDistance.standardHandheld.mm,
+    );
+    await ref.read(calibrationProvider.notifier).save(result);
+    widget.onDone?.call();
+    if (mounted) context.pop();
+  }
+
+  Future<void> _skipWithDefault(double dpr) async {
+    if (_saving) return;
+    setState(() => _savingDefault = true);
+    final double ppi = CalibrationMath.ppiFromDiagonal(
+      widthPx: MediaQuery.of(context).size.width * dpr,
+      heightPx: MediaQuery.of(context).size.height * dpr,
+      diagonalInches: 6.1,
+    );
+    final result = CalibrationResult(
+      ppi: ppi,
+      method: CalibrationMethod.deviceDefault,
+      calibratedAt: DateTime.now(),
+      viewingDistanceMm: ViewingDistance.standardHandheld.mm,
+    );
+    await ref.read(calibrationProvider.notifier).save(result);
+    widget.onDone?.call();
+    if (mounted) context.pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,50 +155,19 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
                     body: ViewingDistance.standardHandheld.instructions,
                   ),
                   AppSpacing.gapLg,
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () async {
-                        final double measuredEdgePx = _widthLogicalPx * dpr;
-                        final double ppi = CalibrationMath.ppiFromPhysicalEdge(
-                          measuredEdgePx: measuredEdgePx,
-                          physicalEdgeMm: CalibrationMath.creditCardLongEdgeMm,
-                        );
-                        final result = CalibrationResult(
-                          ppi: ppi,
-                          method: CalibrationMethod.creditCard,
-                          calibratedAt: DateTime.now(),
-                          viewingDistanceMm: ViewingDistance.standardHandheld.mm,
-                        );
-                        await ref.read(calibrationProvider.notifier).save(result);
-                        widget.onDone?.call();
-                        if (context.mounted) context.pop();
-                      },
-                      child: const Text('Confirm calibration'),
-                    ),
+                  AppButton(
+                    label: 'Confirm calibration',
+                    onPressed: () => _confirmCardCalibration(dpr),
+                    loading: _savingCard,
+                    fullWidth: true,
                   ),
                   AppSpacing.gapSm,
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final double ppi = CalibrationMath.ppiFromDiagonal(
-                          widthPx: MediaQuery.of(context).size.width * dpr,
-                          heightPx: MediaQuery.of(context).size.height * dpr,
-                          diagonalInches: 6.1,
-                        );
-                        final result = CalibrationResult(
-                          ppi: ppi,
-                          method: CalibrationMethod.deviceDefault,
-                          calibratedAt: DateTime.now(),
-                          viewingDistanceMm: ViewingDistance.standardHandheld.mm,
-                        );
-                        await ref.read(calibrationProvider.notifier).save(result);
-                        widget.onDone?.call();
-                        if (context.mounted) context.pop();
-                      },
-                      child: const Text('Skip — use an approximate default'),
-                    ),
+                  AppButton(
+                    label: 'Skip — use an approximate default',
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => _skipWithDefault(dpr),
+                    loading: _savingDefault,
+                    fullWidth: true,
                   ),
                   AppSpacing.gapMd,
                 ],

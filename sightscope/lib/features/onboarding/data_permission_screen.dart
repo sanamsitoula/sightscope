@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/calibration/calibration_provider.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/gradient_hero_header.dart';
 import 'data_collection_list.dart';
 
@@ -13,13 +14,27 @@ import 'data_collection_list.dart';
 /// Optional device permissions (notifications, Android usage access) are
 /// requested separately and later, only if the user turns them on under
 /// Eye Wellness settings.
-class DataPermissionScreen extends ConsumerWidget {
+class DataPermissionScreen extends ConsumerStatefulWidget {
   const DataPermissionScreen({super.key, required this.onAllowed});
 
   final VoidCallback onAllowed;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DataPermissionScreen> createState() => _DataPermissionScreenState();
+}
+
+class _DataPermissionScreenState extends ConsumerState<DataPermissionScreen> {
+  bool _accepting = false;
+
+  Future<void> _allow() async {
+    if (_accepting) return;
+    setState(() => _accepting = true);
+    await ref.read(securePrefsProvider).setDataCollectionAccepted(true);
+    widget.onAllowed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -44,16 +59,12 @@ class DataPermissionScreen extends ConsumerWidget {
                     'when you turn them on.',
                   ),
                   AppSpacing.gapLg,
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: const Key('data_permission_allow_button'),
-                      onPressed: () async {
-                        await ref.read(securePrefsProvider).setDataCollectionAccepted(true);
-                        onAllowed();
-                      },
-                      child: const Text('Allow and continue'),
-                    ),
+                  AppButton(
+                    key: const Key('data_permission_allow_button'),
+                    label: 'Allow and continue',
+                    onPressed: _allow,
+                    loading: _accepting,
+                    fullWidth: true,
                   ),
                   AppSpacing.gapMd,
                 ],

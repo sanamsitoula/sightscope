@@ -13,6 +13,7 @@ import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
 import '../../shared/test_engine/widgets/orientation_response_pad.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import 'peripheral_vision_test_definition.dart';
 
@@ -32,6 +33,7 @@ class _PeripheralVisionScreenState extends ConsumerState<PeripheralVisionScreen>
   _FlashStage _stage = _FlashStage.waiting;
   DateTime? _flashShownAt;
   bool _answeredThisTrial = false;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -144,7 +146,7 @@ class _PeripheralVisionScreenState extends ConsumerState<PeripheralVisionScreen>
         const TestPurposeCard(testId: 'peripheral_vision'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -202,13 +204,14 @@ class _PeripheralVisionScreenState extends ConsumerState<PeripheralVisionScreen>
                 'educational screening task, not a clinical visual-field test.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -216,13 +219,16 @@ class _PeripheralVisionScreenState extends ConsumerState<PeripheralVisionScreen>
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:

@@ -11,6 +11,7 @@ import '../../shared/test_engine/domain/test_session_phase.dart';
 import '../../shared/test_engine/engine/test_device_context.dart';
 import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/focus_target_painter.dart';
 import '../../shared/widgets/gradient_hero_header.dart';
 import '../../shared/widgets/how_to_carousel.dart';
@@ -36,6 +37,7 @@ class _ReactionTimeScreenState extends ConsumerState<ReactionTimeScreen> {
   TestSessionController? _controller;
   _TrialStage _stage = _TrialStage.waiting;
   DateTime? _stimulusShownAt;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -134,10 +136,7 @@ class _ReactionTimeScreenState extends ConsumerState<ReactionTimeScreen> {
                 AppSpacing.gapMd,
                 const HowToCarousel(steps: _kReactionHowTo),
                 AppSpacing.gapLg,
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(onPressed: _start, child: const Text('Start test')),
-                ),
+                AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
               ],
             ),
           ),
@@ -231,16 +230,14 @@ class _ReactionTimeScreenState extends ConsumerState<ReactionTimeScreen> {
                 style: AppTypography.body,
               ),
               AppSpacing.gapXl,
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    controller.acknowledgeLimitations();
-                    controller.chooseNextStep();
-                    setState(() {});
-                  },
-                  child: const Text('Continue'),
-                ),
+              AppButton(
+                label: 'Continue',
+                onPressed: () {
+                  controller.acknowledgeLimitations();
+                  controller.chooseNextStep();
+                  setState(() {});
+                },
+                fullWidth: true,
               ),
             ],
           ),
@@ -248,18 +245,19 @@ class _ReactionTimeScreenState extends ConsumerState<ReactionTimeScreen> {
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: SizedBox(
-            width: double.infinity,
-            child: Padding(
-              padding: AppSpacing.padScreen,
-              child: FilledButton(
-                onPressed: () async {
-                  await controller.persist();
-                  controller.complete();
-                  if (context.mounted) context.pop();
-                },
-                child: const Text('Save and finish'),
-              ),
+          child: Padding(
+            padding: AppSpacing.padScreen,
+            child: AppButton(
+              label: 'Save and finish',
+              loading: _saving,
+              fullWidth: true,
+              onPressed: () async {
+                if (_saving) return;
+                setState(() => _saving = true);
+                await controller.persist();
+                controller.complete();
+                if (context.mounted) context.pop();
+              },
             ),
           ),
         );

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/buttons/app_button.dart';
 import '../data/eye_wellness_providers.dart';
 import '../data/eye_wellness_settings.dart';
 import '../data/eye_wellness_settings_provider.dart';
@@ -115,12 +116,13 @@ class EyeWellnessSettingsScreen extends ConsumerWidget {
                     ? const SizedBox.shrink()
                     : Padding(
                         padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
-                        child: TextButton(
+                        child: AppButton(
+                          label: 'Open usage access settings',
+                          variant: AppButtonVariant.tertiary,
                           onPressed: () async {
                             await ref.read(appUsageDataSourceProvider).openPermissionSettings();
                             ref.invalidate(usageAccessGrantedProvider);
                           },
-                          child: const Text('Open usage access settings'),
                         ),
                       ),
               ),

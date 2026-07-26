@@ -77,13 +77,18 @@ class AppTheme {
           side: BorderSide(color: scheme.outline, width: 1),
         ),
       ),
+      // Fallback styling only — every screen should use `AppButton`
+      // (lib/shared/widgets/buttons/app_button.dart) rather than raw
+      // Filled/Outlined/TextButton, but these keep any incidental Material
+      // default consistent with the button shape language (12-16px
+      // radius, never a pill) instead of clashing with it.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          minimumSize: const Size(64, 56),
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          shape: AppShapes.pill,
+          minimumSize: const Size(64, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          shape: AppShapes.button,
           textStyle: AppTypography.cardTitle,
           elevation: 0,
         ),
@@ -91,15 +96,26 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
-          minimumSize: const Size(64, 56),
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          shape: AppShapes.pill,
+          minimumSize: const Size(64, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          shape: AppShapes.button,
           side: BorderSide(color: scheme.outline, width: 1),
           textStyle: AppTypography.cardTitle,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          minimumSize: const Size(48, 48),
+          shape: const StadiumBorder(),
+          textStyle: AppTypography.cardTitle,
+        ),
+      ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
+        style: IconButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          minimumSize: const Size(44, 44),
+        ),
       ),
       dividerTheme: DividerThemeData(color: scheme.outline, thickness: 1, space: 1),
     );

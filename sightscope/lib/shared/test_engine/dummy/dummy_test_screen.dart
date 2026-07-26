@@ -8,6 +8,7 @@ import '../domain/test_result.dart';
 import '../engine/test_device_context.dart';
 import '../engine/test_result_repository.dart';
 import '../engine/test_session_controller.dart';
+import '../../widgets/buttons/app_button.dart';
 import 'dummy_test_definition.dart';
 
 /// Drives [DummyTestDefinition] through the full engine lifecycle
@@ -78,7 +79,7 @@ class _DummyTestScreenState extends ConsumerState<DummyTestScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FilledButton(onPressed: _runFullFlow, child: const Text('Run full flow')),
+            AppButton(label: 'Run full flow', onPressed: _runFullFlow),
             AppSpacing.gapMd,
             Text('Phase: ${_controller.state.phase.name}'),
             if (_reloaded != null)

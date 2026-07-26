@@ -159,7 +159,9 @@ bundled font file.
 | `radiusMedium` | 14px | Standard controls |
 | `radiusLarge` | 20px | Cards, content containers (dashboard rows, purpose cards, how-to carousel) |
 | `radiusXl` | 28px | Hero containers, major result surfaces |
-| `pill` | stadium | Primary/outlined buttons only |
+| `radiusButton` | 14px | Standard `AppButton` corner radius (primary/secondary/destructive) |
+| `radiusButtonCompact` | 11px | Compact `AppButton` corner radius |
+| `pill` | stadium | Reserved for tags, filters, and segmented controls — and `AppButton`'s tertiary (text-only) variant. Not used for primary/secondary/destructive buttons. |
 
 Soft but not playful — no fully circular cards, no exaggerated rounding.
 
@@ -208,27 +210,54 @@ focus-target pulse (cueing the response) are the only animations in the app.
 | `RdkPainter` | `lib/features/motion_perception/rdk_painter.dart` | Random-dot-kinematogram motion stimulus. |
 | `TrendBarChart` | `lib/features/trends/trend_bar_chart.dart` | Baseline-vs-current comparison, `border`/`sage` bars. |
 
-### Buttons
+### Buttons — Premium Button Design System
 
-Set globally in `app_theme.dart` — every `FilledButton`/`OutlinedButton` in
-the app picks these up automatically:
+**File:** `lib/shared/widgets/buttons/app_button.dart`
+
+Every button in the app is an `AppButton` — raw `FilledButton`/
+`OutlinedButton`/`TextButton` call sites were fully migrated away (the only
+exception is the "End" control on the dark One-Minute Reset screen, which
+needs a custom light-on-dark color `AppButton`'s tertiary variant doesn't
+support). `FilledButtonThemeData`/`OutlinedButtonThemeData`/
+`TextButtonThemeData` in `app_theme.dart` still shape any incidental
+Material default so it never clashes with this system, but they are a
+fallback, not the source of truth.
+
+| Variant | Use | Background | Foreground |
+|---|---|---|---|
+| `primary` | The single most important action on a screen. Never two side by side. | `deepSage` | White |
+| `secondary` | Supporting actions ("Skip", "Eye wellness settings"). | `softSage` | `deepSage` |
+| `tertiary` | Low-priority actions. No container, pill-shaped tap target. | Transparent | `deepSage` |
+| `destructive` | Delete/remove/reset/clear. Restrained tint, never a saturated red fill. | `error` @ 10% alpha | `error` |
 
 | Property | Value |
 |---|---|
-| Height | 56px minimum |
-| Radius | Pill (stadium) |
-| Background (Filled) | `deepSage` |
-| Text | `cardTitle` style, white on Filled |
+| Height | 52px standard (`AppButtonSize.standard`), 42px compact (`AppButtonSize.compact`) |
+| Radius | 14px standard / 11px compact (`AppShapes.radiusButton`/`radiusButtonCompact`) — pill only for `tertiary` |
+| Text | `cardTitle` style, weight 600 |
+| Press feedback | `AnimatedScale` to 0.97, 120ms `easeOut` |
+| Disabled | `AnimatedOpacity` to 0.45, 150ms |
+| Loading | Label swaps for a 20px spinner without changing the button's width (`loading: true`); taps are ignored until it clears |
 | Elevation | 0 |
 
 Labels are standardized: **"Start test"**, **"Continue"**, **"Confirm
-calibration"**, **"Save and finish"** — never a bare "Start".
+calibration"**, **"Save and finish"** — never a bare "Start". Any handler
+that awaits an async operation (persisting a result, accepting a consent
+step) guards against double-taps with a `bool _saving`/`_accepting` flag and
+passes it to `loading:`.
 
-> **Implementation note:** button minimum size must be `Size(64, 56)`, not
-> `Size.fromHeight(56)` — the latter sets minimum *width* to infinity, which
-> crashes any button placed inside a `Row` without `Expanded` (this was
-> caught and fixed via the visual-memory and motion-perception screens'
-> Same/Changed and Left/Right button rows).
+`ConfirmDestructiveAction` (`lib/shared/widgets/buttons/
+confirm_destructive_action.dart`) is a ready-to-use confirmation dialog for
+irreversible actions, built on `AppButton`'s tertiary/destructive pair —
+currently unused infrastructure, since no delete/clear-data action exists
+in the app yet.
+
+> **Historical implementation note:** the old Material theme's button
+> minimum size was `Size(64, 56)`, not `Size.fromHeight(56)` — the latter
+> sets minimum *width* to infinity, which crashes any button placed inside
+> a `Row` without `Expanded` (this was caught and fixed via the
+> visual-memory and motion-perception screens' Same/Changed and Left/Right
+> button rows, before those screens moved to `AppButton`).
 
 ### Cards
 

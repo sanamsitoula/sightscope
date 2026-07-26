@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/accessibility/accessibility.dart';
 import '../../core/storage/database_provider.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -30,6 +31,7 @@ class _MotionPerceptionScreenState extends ConsumerState<MotionPerceptionScreen>
   late final AnimationController _anim =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   bool _playing = false;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -117,7 +119,7 @@ class _MotionPerceptionScreenState extends ConsumerState<MotionPerceptionScreen>
         const TestPurposeCard(testId: 'motion_perception'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -154,15 +156,16 @@ class _MotionPerceptionScreenState extends ConsumerState<MotionPerceptionScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  FilledButton.icon(
+                  AppButton(
+                    label: 'Left',
+                    icon: Icons.arrow_back,
                     onPressed: () => _respond('left'),
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('Left'),
                   ),
-                  FilledButton.icon(
+                  AppButton(
+                    label: 'Right',
+                    icon: Icons.arrow_forward,
+                    iconPosition: AppButtonIconPosition.trailing,
                     onPressed: () => _respond('right'),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Right'),
                   ),
                 ],
               )
@@ -190,13 +193,14 @@ class _MotionPerceptionScreenState extends ConsumerState<MotionPerceptionScreen>
                 'perception or visual processing.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -204,13 +208,16 @@ class _MotionPerceptionScreenState extends ConsumerState<MotionPerceptionScreen>
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:

@@ -12,6 +12,7 @@ import '../../shared/test_engine/engine/test_device_context.dart';
 import '../../shared/test_engine/engine/test_result_repository.dart';
 import '../../shared/test_engine/engine/test_session_controller.dart';
 import '../../shared/test_engine/widgets/accessibility_notice.dart';
+import '../../shared/widgets/buttons/app_button.dart';
 import '../../shared/widgets/test_purpose_card.dart';
 import 'eye_fatigue_test_definition.dart';
 
@@ -26,6 +27,7 @@ class EyeFatigueScreen extends ConsumerStatefulWidget {
 
 class _EyeFatigueScreenState extends ConsumerState<EyeFatigueScreen> {
   TestSessionController? _controller;
+  bool _saving = false;
 
   void _start() {
     final repository = TestResultRepository(ref.read(appDatabaseProvider));
@@ -79,7 +81,7 @@ class _EyeFatigueScreenState extends ConsumerState<EyeFatigueScreen> {
         const TestPurposeCard(testId: 'eye_fatigue'),
         const AccessibilityNotice(),
         AppSpacing.gapLg,
-        FilledButton(onPressed: _start, child: const Text('Start test')),
+        AppButton(label: 'Start test', onPressed: _start, fullWidth: true),
       ],
     );
   }
@@ -98,9 +100,13 @@ class _EyeFatigueScreenState extends ConsumerState<EyeFatigueScreen> {
             for (int i = 0; i < _kRatingLabels.length; i++)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: OutlinedButton(
-                  onPressed: () => _respond(i),
-                  child: Align(alignment: Alignment.centerLeft, child: Text(_kRatingLabels[i])),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(
+                    label: _kRatingLabels[i],
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => _respond(i),
+                  ),
                 ),
               ),
           ],
@@ -124,13 +130,14 @@ class _EyeFatigueScreenState extends ConsumerState<EyeFatigueScreen> {
                 'or bothersome, consider discussing them with a qualified eye-care professional.',
               ),
               AppSpacing.gapLg,
-              FilledButton(
+              AppButton(
+                label: 'Continue',
                 onPressed: () {
                   controller.acknowledgeLimitations();
                   controller.chooseNextStep();
                   setState(() {});
                 },
-                child: const Text('Continue'),
+                fullWidth: true,
               ),
             ],
           ),
@@ -138,13 +145,16 @@ class _EyeFatigueScreenState extends ConsumerState<EyeFatigueScreen> {
       case TestSessionPhase.limitations:
       case TestSessionPhase.nextStep:
         return Center(
-          child: FilledButton(
+          child: AppButton(
+            label: 'Save and finish',
+            loading: _saving,
             onPressed: () async {
+              if (_saving) return;
+              setState(() => _saving = true);
               await controller.persist();
               controller.complete();
               if (context.mounted) context.pop();
             },
-            child: const Text('Save and finish'),
           ),
         );
       default:
