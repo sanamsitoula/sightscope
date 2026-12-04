@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Almond eye aperture in Canvas #F7F8F6 inside 66% safe zone -->
+    <path
+        android:fillColor="#F7F8F6"
+        android:pathData="M24,54 C35,37 73,37 84,54 C73,71 35,71 24,54 Z" />
+    <!-- Sage Iris #6F9188 -->
+    <path
+        android:fillColor="#6F9188"
+        android:pathData="M54,37.2 A16.8,16.8 0 1,1 53.99,37.2 Z" />
+    <!-- Ink Pupil #101820 -->
+    <path
+        android:fillColor="#101820"
+        android:pathData="M54,47 A7,7 0 1,1 53.99,47 Z" />
+    <!-- Gold Highlight #B39A63 -->
+    <path
+        android:fillColor="#B39A63"
+        android:pathData="M59,46 A3,3 0 1,1 58.99,46 Z" />
+</vector>

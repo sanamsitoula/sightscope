@@ -1,0 +1,27 @@
+# Secrets & signing
+*.jks
+*.keystore
+key.properties
+local.properties
+play-service-account.json
+*-service-account*.json
+.env
+.env.*
+
+# Native Android build outputs
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+android/captures/
+android/.cxx/
+android/.externalNativeBuild/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+__pycache__/
+*.pyc
