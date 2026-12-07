@@ -105,11 +105,11 @@ fun OptotypeCanvas(
     contrast: Float = 1.0f,
     modifier: Modifier = Modifier
 ) {
-    val safeHeightPx = heightPx.coerceIn(18f, 440f)
-    val safeStrokePx = (safeHeightPx / 5f).coerceAtLeast(3f)
+    val safeHeightPx = heightPx.coerceIn(5f, 900f)
+    val safeStrokePx = (safeHeightPx / 5f).coerceAtLeast(1f)
     val inkColor = SightColors.StimulusInk.copy(alpha = contrast.coerceIn(0.03f, 1.0f))
 
-    val boxDp = with(LocalDensity.current) { (safeHeightPx * 1.5f).coerceAtLeast(180f).toDp() }
+    val boxDp = with(LocalDensity.current) { (safeHeightPx * 1.4f).coerceAtLeast(180f).toDp() }
 
     Box(
         modifier = modifier

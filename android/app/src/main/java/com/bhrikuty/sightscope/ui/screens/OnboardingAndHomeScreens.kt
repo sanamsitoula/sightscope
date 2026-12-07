@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CenterFocusStrong
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.SelfImprovement
@@ -43,6 +46,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bhrikuty.sightscope.SightScopeApp
 import com.bhrikuty.sightscope.core.scientific.CalibrationMath
+import com.bhrikuty.sightscope.core.scientific.CardReferenceEdge
 import com.bhrikuty.sightscope.theme.SightColors
 import com.bhrikuty.sightscope.theme.SightTypography
 import com.bhrikuty.sightscope.ui.components.GradientHeroHeader
@@ -163,7 +170,8 @@ private data class TestEntry(
 fun HomeDashboardScreen(onNavigate: (String) -> Unit) {
     val app = LocalContext.current.applicationContext as SightScopeApp
     val history by app.repository.observeHistory().collectAsState(initial = emptyList())
-    val isCalibrated = app.prefs.isCalibrated
+    val calibratedPpi by app.prefs.calibratedPpiFlow.collectAsState()
+    val isCalibrated = CalibrationMath.isValidPpi(calibratedPpi.toDouble())
 
     val phase1Tests = remember {
         listOf(
@@ -241,7 +249,7 @@ fun HomeDashboardScreen(onNavigate: (String) -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    if (isCalibrated) "Screen Calibrated (${app.prefs.calibratedPpi.roundToInt()} PPI)" else "Calibrate Screen Size",
+                                    if (isCalibrated) "Screen Calibrated (${calibratedPpi.roundToInt()} PPI)" else "Calibrate Screen Size",
                                     style = SightTypography.CardTitle,
                                     color = SightColors.Ink
                                 )
@@ -313,22 +321,14 @@ fun CalibrationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as SightScopeApp
     val metrics = context.resources.displayMetrics
-    val defaultPpi = metrics.xdpi.takeIf { it > 60f } ?: metrics.densityDpi.toFloat()
-    val initialCardPx = if (app.prefs.isCalibrated) {
-        CalibrationMath.mmToPixels(CalibrationMath.CREDIT_CARD_LONG_EDGE_MM, app.prefs.calibratedPpi.toDouble()).toFloat()
-    } else {
-        CalibrationMath.mmToPixels(CalibrationMath.CREDIT_CARD_LONG_EDGE_MM, defaultPpi.toDouble()).toFloat()
-    }
-
-    var cardWidthPx by remember { mutableFloatStateOf(initialCardPx.coerceIn(300f, 1100f)) }
-    val computedPpi = CalibrationMath.ppiFromPhysicalEdge(
-        measuredEdgePx = cardWidthPx.toDouble(),
-        physicalEdgeMm = CalibrationMath.CREDIT_CARD_LONG_EDGE_MM
+    val defaultPpi = CalibrationMath.defaultDisplayPpi(
+        xdpi = metrics.xdpi.toDouble(),
+        ydpi = metrics.ydpi.toDouble(),
+        densityDpi = metrics.densityDpi
     )
-    val aspect = CalibrationMath.CREDIT_CARD_SHORT_EDGE_MM / CalibrationMath.CREDIT_CARD_LONG_EDGE_MM
+    val initialPpi = if (app.prefs.isCalibrated) app.prefs.calibratedPpi.toDouble() else defaultPpi
+    val maxHeightPx = (metrics.heightPixels * 0.62).coerceAtLeast(360.0)
     val density = LocalDensity.current
-    val boxWidthDp = with(density) { cardWidthPx.toDp() }
-    val boxHeightDp = with(density) { (cardWidthPx * aspect.toFloat()).toDp() }
 
     Scaffold(containerColor = SightColors.Canvas) { padding ->
         LazyColumn(
@@ -340,87 +340,225 @@ fun CalibrationScreen(onBack: () -> Unit) {
             item {
                 GradientHeroHeader(
                     title = "Calibration",
-                    subtitle = "Match a standard card (85.6 mm) to calibrate true PPI.",
+                    subtitle = "Match a standard ID-1 card (85.6 × 53.98 mm) to calibrate true PPI.",
                     onBack = onBack
                 )
             }
             item {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 16.dp)
                 ) {
-                    Text(
-                        "Hold a standard payment or ID card flat against the screen and adjust the slider until the outline matches its width.",
-                        style = SightTypography.Body,
-                        color = SightColors.Ink
-                    )
+                    val maxWidthPx = constraints.maxWidth.toDouble().coerceAtLeast(100.0)
+                    val longEdgeCanFit = CalibrationMath.maxFittingEdgePx(
+                        maxWidthPx = maxWidthPx,
+                        maxHeightPx = maxHeightPx,
+                        referenceEdge = CardReferenceEdge.LONG_EDGE
+                    ) >= CalibrationMath.mmToPixels(CalibrationMath.CREDIT_CARD_LONG_EDGE_MM, defaultPpi * 0.85)
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp)
-                            .background(SightColors.WarmStone, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.size(width = boxWidthDp.coerceAtMost(320.dp), height = boxHeightDp.coerceAtMost(195.dp))) {
-                            drawRoundRect(
-                                color = SightColors.DeepSage,
-                                cornerRadius = CornerRadius(20f, 20f),
-                                style = Stroke(width = 5f)
-                            )
-                            drawLine(
-                                color = SightColors.Sage,
-                                start = Offset(16f, size.height * 0.28f),
-                                end = Offset(size.width - 16f, size.height * 0.28f),
-                                strokeWidth = 10f
-                            )
+                    var selectedEdge by remember(maxWidthPx, maxHeightPx) {
+                        val savedEdge = app.prefs.calibrationEdge
+                        val initial = if (
+                            savedEdge != null &&
+                            CalibrationMath.canFitCard(maxWidthPx, maxHeightPx, initialPpi, savedEdge)
+                        ) {
+                            savedEdge
+                        } else {
+                            CalibrationMath.recommendedCardEdge(maxWidthPx, maxHeightPx, initialPpi)
                         }
+                        mutableStateOf(initial)
                     }
 
-                    Slider(
-                        value = cardWidthPx,
-                        onValueChange = { cardWidthPx = it },
-                        valueRange = 320f..1050f
+                    val sliderRange = CalibrationMath.calibrationSliderRangePx(
+                        maxWidthPx = maxWidthPx,
+                        maxHeightPx = maxHeightPx,
+                        referenceEdge = selectedEdge
                     )
 
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = SightColors.Surface),
-                        border = BorderStroke(1.dp, SightColors.Border),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("CALIBRATED SCREEN DENSITY", style = SightTypography.Overline, color = SightColors.MutedText)
-                            Text("${computedPpi.roundToInt()} PPI", style = SightTypography.Hero, color = SightColors.Ink)
+                    var cardEdgePx by remember(maxWidthPx, maxHeightPx) {
+                        val startPx = CalibrationMath.mmToPixels(selectedEdge.edgeMm, initialPpi).toFloat()
+                        mutableFloatStateOf(startPx.coerceIn(sliderRange.start, sliderRange.endInclusive))
+                    }
+
+                    val safeEdgePx = cardEdgePx.coerceIn(sliderRange.start, sliderRange.endInclusive)
+                    val computedPpi = CalibrationMath.ppiFromPhysicalEdge(
+                        measuredEdgePx = safeEdgePx.toDouble(),
+                        physicalEdgeMm = selectedEdge.edgeMm
+                    )
+                    val (outlineWidthPx, outlineHeightPx) = CalibrationMath.cardOutlineSizePx(
+                        edgePx = safeEdgePx.toDouble(),
+                        referenceEdge = selectedEdge
+                    )
+                    val boxWidthDp = with(density) { outlineWidthPx.toFloat().toDp() }
+                    val boxHeightDp = with(density) { outlineHeightPx.toFloat().toDp() }
+                    val cornerRadiusPx = CalibrationMath.mmToPixels(3.18, computedPpi).toFloat()
+
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Text(
-                                "Default system xdpi: ${defaultPpi.roundToInt()} PPI · Viewing guidance: 40 cm (Near) / 2 m (Acuity) in even indoor light.",
-                                style = SightTypography.Secondary,
-                                color = SightColors.MutedText
+                                "Hold a standard payment or ID card flat against the screen in ${if (selectedEdge == CardReferenceEdge.SHORT_EDGE) "portrait (vertical)" else "landscape (horizontal)"} orientation and match its ${selectedEdge.edgeMm} mm width.",
+                                style = SightTypography.Body,
+                                color = SightColors.Ink
                             )
-                        }
-                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                app.prefs.calibratedPpi = 0f
-                                cardWidthPx = CalibrationMath.mmToPixels(CalibrationMath.CREDIT_CARD_LONG_EDGE_MM, defaultPpi.toDouble()).toFloat()
-                            },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Reset")
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                CardReferenceEdge.entries.forEach { edge ->
+                                    val enabled = edge == CardReferenceEdge.SHORT_EDGE || longEdgeCanFit
+                                    FilterChip(
+                                        selected = selectedEdge == edge,
+                                        enabled = enabled,
+                                        onClick = {
+                                            if (edge != selectedEdge) {
+                                                val nextRange = CalibrationMath.calibrationSliderRangePx(
+                                                    maxWidthPx = maxWidthPx,
+                                                    maxHeightPx = maxHeightPx,
+                                                    referenceEdge = edge
+                                                )
+                                                val nextPx = CalibrationMath.mmToPixels(edge.edgeMm, computedPpi).toFloat()
+                                                selectedEdge = edge
+                                                cardEdgePx = nextPx.coerceIn(nextRange.start, nextRange.endInclusive)
+                                            }
+                                        },
+                                        label = { Text(edge.label, maxLines = 1) }
+                                    )
+                                }
+                            }
+                            if (!longEdgeCanFit) {
+                                Text(
+                                    "Horizontal (85.60 mm) exceeds this screen's width; vertical (53.98 mm) matches your full card without clipping.",
+                                    style = SightTypography.Secondary,
+                                    color = SightColors.MutedText
+                                )
+                            }
                         }
-                        Button(
-                            onClick = {
-                                app.prefs.calibratedPpi = computedPpi.toFloat()
-                                onBack()
-                            },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SightColors.DeepSage)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SightColors.WarmStone, RoundedCornerShape(16.dp))
+                                .padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("Save Calibration")
+                            Canvas(modifier = Modifier.size(width = boxWidthDp, height = boxHeightDp)) {
+                                drawRoundRect(
+                                    color = SightColors.DeepSage,
+                                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                                    style = Stroke(width = 5f)
+                                )
+                                if (selectedEdge == CardReferenceEdge.SHORT_EDGE) {
+                                    drawLine(
+                                        color = SightColors.Sage,
+                                        start = Offset(size.width * 0.25f, 16f),
+                                        end = Offset(size.width * 0.25f, size.height - 16f),
+                                        strokeWidth = 10f
+                                    )
+                                } else {
+                                    drawLine(
+                                        color = SightColors.Sage,
+                                        start = Offset(16f, size.height * 0.28f),
+                                        end = Offset(size.width - 16f, size.height * 0.28f),
+                                        strokeWidth = 10f
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        cardEdgePx = (safeEdgePx - 1f).coerceIn(sliderRange.start, sliderRange.endInclusive)
+                                    },
+                                    enabled = safeEdgePx > sliderRange.start
+                                ) {
+                                    Icon(Icons.Default.Remove, contentDescription = "Decrease card width")
+                                }
+                                Slider(
+                                    value = safeEdgePx,
+                                    onValueChange = { cardEdgePx = it },
+                                    valueRange = sliderRange,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        cardEdgePx = (safeEdgePx + 1f).coerceIn(sliderRange.start, sliderRange.endInclusive)
+                                    },
+                                    enabled = safeEdgePx < sliderRange.endInclusive
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = "Increase card width")
+                                }
+                            }
+
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = SightColors.Surface),
+                                border = BorderStroke(1.dp, SightColors.Border),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text("CALIBRATED SCREEN DENSITY", style = SightTypography.Overline, color = SightColors.MutedText)
+                                    Text("${computedPpi.roundToInt()} PPI", style = SightTypography.Hero, color = SightColors.Ink)
+                                    Text(
+                                        "Matched width: ${selectedEdge.edgeMm} mm (${safeEdgePx.roundToInt()} px) · System display PPI: ${defaultPpi.roundToInt()} PPI · Viewing guidance: 40 cm (Near) / 2 m (Acuity) in even indoor light.",
+                                        style = SightTypography.Secondary,
+                                        color = SightColors.MutedText
+                                    )
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        app.prefs.clearCalibration()
+                                        val resetEdge = CalibrationMath.recommendedCardEdge(
+                                            maxWidthPx = maxWidthPx,
+                                            maxHeightPx = maxHeightPx,
+                                            ppi = defaultPpi
+                                        )
+                                        val resetRange = CalibrationMath.calibrationSliderRangePx(
+                                            maxWidthPx = maxWidthPx,
+                                            maxHeightPx = maxHeightPx,
+                                            referenceEdge = resetEdge
+                                        )
+                                        selectedEdge = resetEdge
+                                        cardEdgePx = CalibrationMath.mmToPixels(resetEdge.edgeMm, defaultPpi)
+                                            .toFloat()
+                                            .coerceIn(resetRange.start, resetRange.endInclusive)
+                                    },
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("Reset")
+                                }
+                                Button(
+                                    onClick = {
+                                        app.prefs.saveCalibration(
+                                            ppi = computedPpi.toFloat(),
+                                            edge = selectedEdge
+                                        )
+                                        onBack()
+                                    },
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = SightColors.DeepSage)
+                                ) {
+                                    Text("Save Calibration")
+                                }
+                            }
                         }
                     }
                 }

@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.util.DisplayMetrics
 import androidx.core.app.NotificationCompat
 import androidx.room.Dao
 import androidx.room.Database
@@ -14,9 +15,14 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.bhrikuty.sightscope.R
+import com.bhrikuty.sightscope.core.scientific.CalibrationMath
+import com.bhrikuty.sightscope.core.scientific.CardReferenceEdge
 import com.bhrikuty.sightscope.core.testengine.ConfidenceLevel
 import com.bhrikuty.sightscope.core.testengine.TestResultSummary
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
 @Entity(tableName = "test_results")
@@ -107,6 +113,8 @@ class SightScopeRepository(private val dao: TestResultDao) {
 
 class SightScopePrefs(context: Context) {
     private val prefs = context.getSharedPreferences("sightscope_prefs", Context.MODE_PRIVATE)
+    private val _calibratedPpiFlow = MutableStateFlow(prefs.getFloat("calibrated_ppi", 0f))
+    val calibratedPpiFlow: StateFlow<Float> = _calibratedPpiFlow.asStateFlow()
 
     var disclaimerAccepted: Boolean
         get() = prefs.getBoolean("disclaimer_accepted", false)
@@ -114,11 +122,43 @@ class SightScopePrefs(context: Context) {
 
     var calibratedPpi: Float
         get() = prefs.getFloat("calibrated_ppi", 0f)
-        set(value) = prefs.edit().putFloat("calibrated_ppi", value).apply()
+        set(value) {
+            val sanitized = if (CalibrationMath.isValidPpi(value.toDouble())) value else 0f
+            prefs.edit().putFloat("calibrated_ppi", sanitized).apply()
+            _calibratedPpiFlow.value = sanitized
+        }
+
+    var calibrationEdge: CardReferenceEdge?
+        get() = prefs.getString("calibration_edge", null)
+            ?.let { saved -> CardReferenceEdge.entries.find { it.name == saved } }
+        set(value) {
+            if (value == null) {
+                prefs.edit().remove("calibration_edge").apply()
+            } else {
+                prefs.edit().putString("calibration_edge", value.name).apply()
+            }
+        }
 
     var isCalibrated: Boolean
-        get() = calibratedPpi > 0f
+        get() = CalibrationMath.isValidPpi(calibratedPpi.toDouble())
         set(_) {}
+
+    fun saveCalibration(ppi: Float, edge: CardReferenceEdge) {
+        val sanitized = ppi.takeIf { CalibrationMath.isValidPpi(it.toDouble()) } ?: return
+        prefs.edit()
+            .putFloat("calibrated_ppi", sanitized)
+            .putString("calibration_edge", edge.name)
+            .apply()
+        _calibratedPpiFlow.value = sanitized
+    }
+
+    fun clearCalibration() {
+        prefs.edit()
+            .putFloat("calibrated_ppi", 0f)
+            .remove("calibration_edge")
+            .apply()
+        _calibratedPpiFlow.value = 0f
+    }
 
     var reminderEnabled: Boolean
         get() = prefs.getBoolean("wellness_reminder", false)
@@ -129,7 +169,16 @@ class SightScopePrefs(context: Context) {
         set(value) = prefs.edit().putInt("wellness_minutes", value).apply()
 
     fun effectivePpi(defaultDensityDpi: Int): Double {
-        return if (calibratedPpi > 10f) calibratedPpi.toDouble() else defaultDensityDpi.toDouble()
+        return if (isCalibrated) calibratedPpi.toDouble() else defaultDensityDpi.toDouble()
+    }
+
+    fun effectivePpi(metrics: DisplayMetrics): Double {
+        if (isCalibrated) return calibratedPpi.toDouble()
+        return CalibrationMath.defaultDisplayPpi(
+            xdpi = metrics.xdpi.toDouble(),
+            ydpi = metrics.ydpi.toDouble(),
+            densityDpi = metrics.densityDpi
+        )
     }
 }
 

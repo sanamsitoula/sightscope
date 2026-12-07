@@ -66,8 +66,9 @@ fun AcuityFlowScreen(isNearVision: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as SightScopeApp
     val scope = rememberCoroutineScope()
-    val ppi = app.prefs.effectivePpi(context.resources.displayMetrics.densityDpi)
+    val ppi = app.prefs.effectivePpi(context.resources.displayMetrics)
     val distanceMm = if (isNearVision) 400.0 else 2000.0
+    val minLogMar = maxOf(-0.3, OptotypeSizing.minRepresentableLogMar(distanceMm, ppi))
     val testId = if (isNearVision) "near_vision" else "visual_acuity"
     val title = if (isNearVision) "Near Vision & Reading" else "Visual Acuity"
     val distanceLabel = if (isNearVision) "40 cm (comfortable reading distance)" else "2 meters (arms-length+ distance)"
@@ -75,7 +76,7 @@ fun AcuityFlowScreen(isNearVision: Boolean, onBack: () -> Unit) {
     var stage by remember { mutableStateOf(SessionStage.INTRO) }
     var staircase by remember {
         mutableStateOf(
-            Staircase(StaircaseConfig(startLevel = 0.6, stepSize = 0.1, minLevel = -0.3, maxLevel = 1.0, reversalsToTerminate = 2, maxTrials = 4))
+            Staircase(StaircaseConfig(startLevel = 0.6, stepSize = 0.1, minLevel = minLogMar, maxLevel = 1.0, reversalsToTerminate = 2, maxTrials = 4))
         )
     }
     var orientation by remember { mutableIntStateOf(0) }
@@ -89,13 +90,13 @@ fun AcuityFlowScreen(isNearVision: Boolean, onBack: () -> Unit) {
     }
 
     fun startPractice() {
-        staircase = Staircase(StaircaseConfig(startLevel = 0.6, stepSize = 0.1, minLevel = -0.3, maxLevel = 1.0, reversalsToTerminate = 2, maxTrials = 3))
+        staircase = Staircase(StaircaseConfig(startLevel = 0.6, stepSize = 0.1, minLevel = minLogMar, maxLevel = 1.0, reversalsToTerminate = 2, maxTrials = 3))
         nextStimulus()
         stage = SessionStage.PRACTICE
     }
 
     fun startMain() {
-        staircase = Staircase(StaircaseConfig(startLevel = 0.5, stepSize = 0.1, minLevel = -0.3, maxLevel = 1.0, reversalsToTerminate = 4, maxTrials = 12))
+        staircase = Staircase(StaircaseConfig(startLevel = 0.5, stepSize = 0.1, minLevel = minLogMar, maxLevel = 1.0, reversalsToTerminate = 4, maxTrials = 12))
         nextStimulus()
         stage = SessionStage.MAIN
     }
@@ -217,7 +218,7 @@ fun ContrastScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as SightScopeApp
     val scope = rememberCoroutineScope()
-    val ppi = app.prefs.effectivePpi(context.resources.displayMetrics.densityDpi)
+    val ppi = app.prefs.effectivePpi(context.resources.displayMetrics)
 
     var stage by remember { mutableStateOf(SessionStage.INTRO) }
     var staircase by remember {
@@ -294,7 +295,7 @@ fun ContrastScreen(onBack: () -> Unit) {
                                 title = "Contrast Sensitivity",
                                 metricValue = String.format(Locale.US, "%.2f", logCs),
                                 metricUnit = "logCS (${(thresholdContrast * 100).toInt()}% threshold)",
-                                confidence = ConfidenceLevel.MEDIUM,
+                                confidence = if (app.prefs.isCalibrated) ConfidenceLevel.HIGH else ConfidenceLevel.MEDIUM,
                                 explanation = "Higher logCS reflects detecting lower contrast differences between the shape and paper.",
                                 limitations = "Display gamma, 8-bit color quantization, and room glare strongly limit low-contrast precision on phones.",
                                 onDone = onBack,
